@@ -281,8 +281,7 @@ func TestHandlerPanicIsOneJSONLineAnd500(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		served++
 		if r.URL.Path == "/boom" {
-			var m map[string]int
-			m["x"] = 1 // assignment to entry in nil map
+			panic(errors.New("cannot handle jane@example.com")) // a panic text can hold visitor input
 		}
 		_, _ = w.Write([]byte("fine"))
 	})
@@ -297,7 +296,7 @@ func TestHandlerPanicIsOneJSONLineAnd500(t *testing.T) {
 	}
 	body, _ := io.ReadAll(resp.Body)
 	_ = resp.Body.Close()
-	if resp.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), msgServerError) || strings.Contains(string(body), "nil map") {
+	if resp.StatusCode != http.StatusInternalServerError || !strings.Contains(string(body), msgServerError) || strings.Contains(string(body), "jane") {
 		t.Errorf("answer: %d %q", resp.StatusCode, body)
 	}
 	resp, err = http.Get(srv.URL + "/ok") // the server survived
@@ -323,7 +322,7 @@ func TestHandlerPanicIsOneJSONLineAnd500(t *testing.T) {
 	if panicLine == nil || complete == nil {
 		t.Fatalf("lines: %s", buf.String())
 	}
-	if panicLine["severity"] != "error" || !strings.Contains(panicLine["error"].(string), "assignment to entry in nil map") || panicLine["request_id"] == nil {
+	if panicLine["severity"] != "error" || panicLine["error"] != "cannot handle [email]" || panicLine["request_id"] == nil {
 		t.Errorf("panic line: %v", panicLine)
 	}
 	if stack, _ := panicLine["stack"].(string); !strings.Contains(stack, "TestHandlerPanicIsOneJSONLineAnd500") || !strings.Contains(stack, "\n") {
