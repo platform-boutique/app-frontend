@@ -21,6 +21,7 @@ nav:
       - "5. Content-Security-Policy, report-only first": adr/0005-content-security-policy-report-only-first.md
       - "6. Proto package stays hipstershop": adr/0006-proto-package-stays-hipstershop.md
       - "7. Go module name and cmd/server": adr/0007-go-module-name-and-cmd-server.md
+      - "8. Logs from stdout": adr/0008-logs-from-stdout.md
 theme:
   name: material
   features:

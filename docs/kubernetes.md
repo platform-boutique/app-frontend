@@ -49,7 +49,9 @@ resources:
   limits:   { cpu: "500m", memory: 192Mi }
 ```
 
-**Config / secrets:** no secrets. Service addresses, observability endpoints and branding vars belong in values → env.
+**Config / secrets:** no secrets. Service addresses, observability endpoints and branding vars belong in values → env. Set `OTEL_LOGS_EXPORTER=none` where a collector reads stdout (the logs would be stored twice otherwise).
+
+**Shutdown:** `terminationGracePeriodSeconds: 36` (preStop sleep 5 s, drain 25 s, telemetry flush 4 s, margin 2 s; see [Operations](operations.md#shutdown)). The chart's 30 s is too short for this release: a pod terminated while it is placing an order would be killed before the order page is answered. Where a mesh or gateway sits in front, its timeout for the frontend (planned 35 s) stays above the 25 s drain.
 
 **Telemetry:** OTLP/gRPC to Alloy (`global.monitoring.otlpEndpoint`), profiles to Alloy `:4040`. Metrics carry `job="frontend"` and `instance=<pod>`; the same series are also available by scraping the `metrics` port (`9090`); whether the Helm chart declares a scrape annotation or `ServiceMonitor` for it was not checked.
 
