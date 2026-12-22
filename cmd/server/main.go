@@ -223,9 +223,9 @@ func main() {
 		IdleTimeout:  120 * time.Second,
 	}
 
-	// SIGTERM/SIGINT: stop accepting, let in-flight requests finish (bounded), then the deferred
-	// o.Shutdown flushes telemetry (bounded at obs.DefaultShutdownTimeout), so the process is gone
-	// well inside 10 s even when the collector is unreachable.
+	// SIGTERM/SIGINT: stop accepting, let in-flight requests finish (bounded by drainTimeout), then the
+	// deferred o.Shutdown flushes telemetry (bounded at obs.DefaultShutdownTimeout), so an idle process is
+	// gone well inside 10 s even when the collector is unreachable.
 	sigCtx, stopSignals := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
 	defer stopSignals()
 	serveErr := make(chan error, 1)
@@ -289,9 +289,13 @@ func newHandler(svc *frontendServer, log *logrus.Logger) http.Handler {
 	return handler
 }
 
-// drainTimeout is how long in-flight requests get after SIGTERM; with the 4 s telemetry flush
-// that keeps the whole exit under the 10 s of CODE-04.
-const drainTimeout = 5 * time.Second
+// drainTimeout is how long in-flight requests get after SIGTERM. The longest page is placing an order: session 1 s,
+// PlaceOrder 15 s (checkoutTimeout), recommendations 6 s, navigation 1 s, 23 s in all when every step takes its whole
+// bound (P1-10, section 4.2); 25 s leaves 2 s over, and no request lives past the 30 s WriteTimeout anyway. A pod
+// without requests in flight is gone at once (Shutdown returns as soon as the connections are idle), so the 10 s of
+// CODE-04 still holds for it. The pod's terminationGracePeriodSeconds must cover preStop, drain and flush: see
+// docs/kubernetes.md and TestShutdownBudgets.
+const drainTimeout = 25 * time.Second
 
 // startupFatal logs a startup error as one JSON line and exits 1; main points it at obs.Fatal.
 var startupFatal = func(msg string, err error) { logrus.WithError(err).Error(msg); os.Exit(1) }
