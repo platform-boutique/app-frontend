@@ -246,7 +246,7 @@ func main() {
 }
 
 // newHandler is the whole HTTP stack: the router with its metrics wrappers, then the middlewares
-// (user, logging, session cookie) and the OTel server span outermost. A function so tests can run
+// (user, recovery, logging, session cookie) and the OTel server span outermost. A function so tests can run
 // requests through exactly what main serves.
 func newHandler(svc *frontendServer, log *logrus.Logger) http.Handler {
 	r := mux.NewRouter()
@@ -282,6 +282,7 @@ func newHandler(svc *frontendServer, log *logrus.Logger) http.Handler {
 	var handler http.Handler = r
 	handler = svc.withUser(handler)                                                              // who is asking: shop_auth cookie -> user-service GetSession
 	handler = withCSP(handler)                                                                   // Content-Security-Policy (report-only by default) on pages
+	handler = recoverPanics(handler)                                                             // a handler panic: one JSON line with the stack, a 500
 	handler = &logHandler{log: log, next: handler}                                               // structured logging
 	handler = ensureSessionID(handler)                                                           // session ID cookie
 	handler = otelhttp.NewHandler(handler, "frontend", otelhttp.WithSpanNameFormatter(spanName)) // OTel tracing (see spanName)
