@@ -174,7 +174,11 @@ func (fe *frontendServer) renderError(log logrus.FieldLogger, r *http.Request, w
 	page := classifyError(err, code)
 	if page.Code >= http.StatusInternalServerError {
 		// a failure of ours or of a backend: the full error with its stack is worth the space
-		log.WithField("error", scrubLogText(fmt.Sprintf("%+v", err))).WithField("status", page.Code).Error("request error")
+		e := log.WithField("error", scrubLogText(fmt.Sprintf("%v", err))).WithField("status", page.Code)
+		if stack := errorStack(err); stack != "" {
+			e = e.WithField("stack", stack)
+		}
+		e.Error("request error")
 	} else {
 		log.WithField("error", scrubLogText(fmt.Sprintf("%v", err))).WithField("status", page.Code).Warn("request rejected")
 	}
@@ -257,8 +261,20 @@ func (fe *frontendServer) navCategories(ctx context.Context) []*pb.Category {
 	return cats
 }
 
+// errorStack is the stack trace of an error that carries one (github.com/pkg/errors records it where the error is
+// created or wrapped), as text for the log's "stack" field, or "". The frames are function names and source
+// positions, no request data.
+func errorStack(err error) string {
+	var st interface{ StackTrace() errors.StackTrace }
+	if !errors.As(err, &st) {
+		return ""
+	}
+	return strings.TrimSpace(fmt.Sprintf("%+v", st.StackTrace()))
+}
+
 var (
-	logEmailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
+	// The "@" may also be percent-encoded (%40, or %2540 once more): a request path is logged after one decoding.
+	logEmailPattern = regexp.MustCompile(`[A-Za-z0-9._%+\-]+(?:@|%(?:25)*40)[A-Za-z0-9.\-]+\.[A-Za-z]{2,}`)
 	logCardPattern  = regexp.MustCompile(`\b\d(?:[ -]?\d){12,18}\b`)
 )
 

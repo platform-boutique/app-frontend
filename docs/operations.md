@@ -18,7 +18,9 @@ curl -s localhost:9090/metrics | grep http_requests_total
 
 ## Shutdown
 
-On SIGTERM or SIGINT the server stops accepting, drains in-flight requests for at most 5 s (`drainTimeout`), closes what is left, then telemetry is flushed (cut off after 4 s). The process exits inside 10 s even with an unreachable collector.
+On SIGTERM or SIGINT the server stops accepting, drains in-flight requests for at most 25 s (`drainTimeout`), closes what is left, then telemetry is flushed (cut off after 4 s). The longest page is placing an order: session 1 s, `PlaceOrder` 15 s, recommendations 6 s, navigation 1 s, 23 s when every step takes its whole bound, and no request lives past the 30 s `WriteTimeout`. A pod with nothing in flight is gone at once and exits inside 10 s even with an unreachable collector; one with an order in flight takes as long as that request needs, at most 25 s plus the flush. The pod's `terminationGracePeriodSeconds` must be at least 36 s (5 s preStop sleep, 25 s drain, 4 s flush, 2 s margin; [Kubernetes](kubernetes.md)). `TestShutdownBudgets` keeps these numbers together.
+
+A panic in a request handler is logged as one JSON line with `stack` and answered `500`; the server keeps serving.
 
 ## Scaling and replicas
 

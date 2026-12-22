@@ -4,8 +4,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"net/http"
 	"os"
+	"runtime/debug"
 	"time"
 
 	"github.com/google/uuid"
@@ -60,8 +62,9 @@ func (lh *logHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rr := &responseRecorder{w: w}
 	// WithContext(ctx): otelhttp is the outermost handler, so ctx already carries the server span and every
 	// line logged through this entry (and the entries derived from it) shows its trace_id and span_id.
+	// The path is visitor input (a hand-made URL can hold an e-mail address or a number): scrubbed like error texts.
 	log := lh.log.WithContext(ctx).WithFields(logrus.Fields{
-		"http.req.path":   r.URL.Path,
+		"http.req.path":   scrubLogText(r.URL.Path),
 		"http.req.method": r.Method,
 	})
 	if v, ok := r.Context().Value(ctxKeySessionID{}).(string); ok {
@@ -131,4 +134,36 @@ func ensureSessionID(next http.Handler) http.HandlerFunc {
 		r = r.WithContext(ctx)
 		next.ServeHTTP(w, r)
 	}
+}
+
+// recoverPanics answers a handler that panicked with a 500 and logs the panic as one JSON line (error and stack
+// fields) through the request's logger, instead of net/http's multi-line text on stderr. It sits inside logHandler, so
+// the line and the "request complete" line (status 500) carry the request's ids. The server keeps serving.
+//
+// Not covered: a panic in a goroutine a handler starts (they end the process), and http.ErrAbortHandler, which
+// net/http uses on purpose to cut a connection and which is passed on.
+func recoverPanics(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			rec := recover()
+			if rec == nil {
+				return
+			}
+			if rec == http.ErrAbortHandler {
+				panic(rec)
+			}
+			log, ok := r.Context().Value(ctxKeyLog{}).(logrus.FieldLogger)
+			if !ok {
+				log = logrus.StandardLogger()
+			}
+			log.WithField("error", scrubLogText(fmt.Sprint(rec))).WithField("stack", string(debug.Stack())).
+				WithField("status", http.StatusInternalServerError).Error("panic in a request handler")
+			if rr, ok := w.(*responseRecorder); ok && rr.status != 0 {
+				// The answer has begun, a 500 cannot replace it: cut the connection so the client sees the failure.
+				panic(http.ErrAbortHandler)
+			}
+			http.Error(w, msgServerError, http.StatusInternalServerError)
+		}()
+		next.ServeHTTP(w, r)
+	})
 }

@@ -1,5 +1,5 @@
 # ---- Build stage ----
-FROM golang:1.26-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab AS builder
+FROM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS builder
 
 # Build identity, linked into internal/obs (read by the service at start)
 ARG SERVICE_VERSION=dev
@@ -34,6 +34,10 @@ LABEL org.opencontainers.image.title="frontend" \
       org.opencontainers.image.revision="${SERVICE_COMMIT}" \
       org.opencontainers.image.version="${SERVICE_VERSION}" \
       org.opencontainers.image.licenses="Apache-2.0"
+
+# apk upgrade: the pinned base image (Alpine 3.24.4, the newest 3.24 image on 2026-12-04) ships busybox 1.37.0-r31 and
+# openssl 3.5.9-r0 with HIGH CVEs (CVE-2026-140044, CVE-2026-107494, CVE-2026-124709) fixed in the package repository.
+RUN apk upgrade --no-cache
 
 RUN apk add --no-cache ca-certificates \
     && addgroup -S -g 10001 appgroup && adduser -S -u 10001 -G appgroup appuser

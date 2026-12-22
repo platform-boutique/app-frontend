@@ -42,7 +42,7 @@ sequenceDiagram
     FE-->>B: server-rendered HTML (html/template)
 ```
 
-The middleware chain is built in `newHandler` (`cmd/server/main.go`), outermost first: OpenTelemetry HTTP handler (span named after the route template), session-id cookie, structured request log, Content-Security-Policy header, `withUser` (the `shop_auth` cookie to `user-service.GetSession`), then the router (`gorilla/mux`) whose routes are wrapped with the Prometheus metrics middleware. Which backends each page calls, with their deadlines, is the table "Which backend each page calls" in the README.
+The middleware chain is built in `newHandler` (`cmd/server/main.go`), outermost first: OpenTelemetry HTTP handler (span named after the route template), session-id cookie, structured request log, panic recovery (`recoverPanics`: a handler panic is one JSON line with `stack` and a `500`), Content-Security-Policy header, `withUser` (the `shop_auth` cookie to `user-service.GetSession`), then the router (`gorilla/mux`) whose routes are wrapped with the Prometheus metrics middleware. Which backends each page calls, with their deadlines, is the table "Which backend each page calls" in the README.
 
 ## Components
 
@@ -66,4 +66,4 @@ None on the server. The visitor's session id is a cookie; carts live in cart-ser
 
 ## Decisions
 
-[ADR 1](adr/0001-server-rendered-html-with-htmx.md), [ADR 2](adr/0002-cache-currency-answers-in-process.md), [ADR 3](adr/0003-readiness-checks-only-the-pages-core.md), [ADR 4](adr/0004-cache-product-lookups-instead-of-a-batch-rpc.md), [ADR 5](adr/0005-content-security-policy-report-only-first.md), [ADR 6](adr/0006-proto-package-stays-hipstershop.md), [ADR 7](adr/0007-go-module-name-and-cmd-server.md).
+[ADR 1](adr/0001-server-rendered-html-with-htmx.md), [ADR 2](adr/0002-cache-currency-answers-in-process.md), [ADR 3](adr/0003-readiness-checks-only-the-pages-core.md), [ADR 4](adr/0004-cache-product-lookups-instead-of-a-batch-rpc.md), [ADR 5](adr/0005-content-security-policy-report-only-first.md), [ADR 6](adr/0006-proto-package-stays-hipstershop.md), [ADR 7](adr/0007-go-module-name-and-cmd-server.md), [ADR 8](adr/0008-logs-from-stdout.md).

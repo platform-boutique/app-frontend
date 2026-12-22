@@ -36,7 +36,7 @@ flowchart LR
   classDef me stroke-width:3px;
 ```
 
-Pages: [architecture](architecture.md), [API](api.md), [configuration](configuration.md), [observability](observability.md), [operations](operations.md), [development](development.md), [decisions](adr/0001-server-rendered-html-with-htmx.md).
+Pages: [architecture](architecture.md), [API](api.md), [configuration](configuration.md), [observability](observability.md), [operations](operations.md), [development](development.md), [decisions](adr/0001-server-rendered-html-with-htmx.md) (the latest: [logs from stdout](adr/0008-logs-from-stdout.md)).
 
 ## At a glance
 

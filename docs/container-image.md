@@ -5,7 +5,7 @@ Multi-stage [`Dockerfile`](https://github.com/platform-boutique/app-frontend/tre
 | Stage | Base | What happens |
 |---|---|---|
 | builder | `golang:1.26-alpine@sha256:ecb67f98...` | `go mod download`, `go build -ldflags="-s -w -X ...obs.Version/Commit/BuildTime" -o /bin/frontend ./cmd/server` (`CGO_ENABLED=0`; target arch = builder's arch) |
-| runtime | `alpine:3.24@sha256:f59abe65...` | binary + `templates/` + `static/` under `/app`; adds `ca-certificates` |
+| runtime | `alpine:3.24@sha256:f59abe65...` | `apk upgrade` (the pinned image has HIGH findings in busybox and openssl that the package repository already fixes; remove it once Alpine publishes a fixed image), then binary + `templates/` + `static/` under `/app`; adds `ca-certificates` |
 
 - **Entrypoint:** `./frontend` (working dir `/app` — templates and static files are loaded by relative path, so don't change the working dir).
 - **User:** numeric `USER 10001:10001` (`appuser`/`appgroup`, created with these fixed ids), so Kubernetes `runAsNonRoot` can verify it (matches the chart's `runAsUser`). Build args `SERVICE_VERSION` (default `dev`) and `SERVICE_COMMIT` (default `unknown`) set the OCI labels `version`/`revision` (plus `source`, `licenses=Apache-2.0`).
